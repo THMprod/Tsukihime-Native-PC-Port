@@ -387,6 +387,8 @@ in the same Adv_Update: the voice is stopped first, in frame r + 1 [V-emu, V-fra
 0xA13D5..0xA1C6D, adv_state 5.2), the post-step `F997 == 1` call (0xA1DC3), the 0xA23F0 request
 (0xA2B40) and `__stack_chk_fail` (`logs/emu_coverage.log`). The per-function check calls each
 function on its own; their composition inside 0x60710 is the [V-frames] check of 1.1.
+The post-step `F997 == 1` call is live all the same: the random cases ran no `_STCH`, `_SCH2` or
+`_STCC`, which set F997 (engine.md 5.2; erratum 2026-11-28, K54.md).
 
 ---
 

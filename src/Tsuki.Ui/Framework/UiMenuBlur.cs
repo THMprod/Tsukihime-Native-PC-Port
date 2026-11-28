@@ -46,12 +46,28 @@ public static class UiMenuBlur
 
         const float w = 1920f;
         const float h = 1080f;
+        // the frame's alpha is a mask channel, not coverage (compositing.md 4.2): a rule wipe leaves its mask there (7.4), and a menu opened during the
+        // wipe keeps that frame. The engine's own alpha-1 fill (effect 56, blend state 11: alpha := max(1, da), colour kept), which it draws before it
+        // captures a frame for a transition, makes the whole scene count before it is captured and blurred (v0.1.12)
+        list.Add(AlphaOne());
         list.Add(new DrawCmd { Kind = DrawKind.Capture, Target = 0, Texture = TextureRef.ForCapture(SceneSurface) });
         list.Add(Pass(TextureRef.ForCapture(SceneSurface), PassTarget, 255, 0, new QuadFx(QuadPass.Blur, 0, false, 1f / w, 0f, Sigma, Taps)));
         list.Add(new DrawCmd { Kind = DrawKind.Capture, Target = PassTarget, Texture = TextureRef.ForCapture(PassSurface) });
         byte a = (byte)Math.Clamp((int)MathF.Floor(alpha * 255f), 1, 255);
         list.Add(Pass(TextureRef.ForCapture(PassSurface), 0, a, 1, new QuadFx(QuadPass.Blur, 0, false, 0f, 1f / h, Sigma, Taps)));
     }
+
+    private static DrawCmd AlphaOne() => new()
+    {
+        Kind = DrawKind.FillQuad,
+        Target = 0,
+        V0 = new Vertex(0, 0, 0, 0, 0xFFFFFFFFu),
+        V1 = new Vertex(1920, 0, 0, 0, 0xFFFFFFFFu),
+        V2 = new Vertex(0, 1080, 0, 0, 0xFFFFFFFFu),
+        V3 = new Vertex(1920, 1080, 0, 0, 0xFFFFFFFFu),
+        EffectWord = 56,
+        BlendState = 11,
+    };
 
     private static DrawCmd Pass(TextureRef source, byte target, byte alpha, byte blend, QuadFx fx)
     {

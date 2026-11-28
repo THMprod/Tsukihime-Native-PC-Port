@@ -15,9 +15,18 @@ public sealed partial class GameHost
     private int _lookOffset = -1;
     private readonly HashSet<(int Pic, int Key)> _lookDone = [];
 
+    // the statements that always end the frame's statements (engine.md 5.3, exits "yield", and _TOMP, which always yields in the port): after them
+    // Adv_Update commits the pictures the frame put on the stage (F997, 0xA1DB2; issue #16), so the look-ahead names them there as at a _FADS
+    private static readonly HashSet<uint> FrameEnds =
+    [
+        .. new[] { "WTTM", "WT__", "STCF", "MSAD", "CLO2", "CLO3", "CLO4", "CLO5", "TOMP", "TOMW", "WTSV", "WTTR", "SELA", "SELD", "SELS", "END_" }
+            .Select(n => CommandName.FromAscii(n).Value),
+    ];
+
     /// <summary>
-    /// Appends to <paramref name="into"/> the picture tiles that the next statements will need (the pictures of <c>_STCH</c> / <c>_SCH2</c> up to the third message
-    /// ahead or 160 statements), without the colour grade a later <c>_STEC</c> may add. Does nothing when the interpreter has not moved since the last call.
+    /// Appends to <paramref name="into"/> the picture tiles that the next statements will need (the pictures of <c>_STCH</c> / <c>_SCH2</c> up to the tenth message
+    /// ahead or 400 statements), each with the colour grade its layer holds at the commit that shows it (a <c>_FADS</c> or a frame end). Does nothing when the
+    /// interpreter has not moved since the last call.
     /// </summary>
     public void LookAhead(List<TextureRef> into)
     {
@@ -56,10 +65,11 @@ public sealed partial class GameHost
             if (GameCommands.Classify(st.Name) == Cmd.ZoneMessage)
             {
                 messages++;
+                scan.Flush(into, _lookDone);                // a message ends the frame: what the frame put on the stage is committed (F997, issue #16)
             }
-            else if (scan.Feed(st))
+            else if (scan.Feed(st) || FrameEnds.Contains(st.Name.Value))
             {
-                scan.Flush(into, _lookDone);                // a commit: the layers' pictures with the grade they hold
+                scan.Flush(into, _lookDone);                // a commit (_FADS, or the end of a frame): the layers' pictures with the grade they hold
             }
         }
 

@@ -334,6 +334,68 @@ public sealed class StageGpuTests
     }
 
     [Fact]
+    public void AScreenRuleWipeDissolvesAlongTheRuleWithNothingButTheStagesOwnList()
+    {
+        // issue #16 (v0.1.12): _FADS(2, 1000, 26) from a red scene to a black one, every frame drawn from the stage's own list into a frame that is not
+        // cleared (the app inside a story), with no transition parameters set by anyone else. Half way through, where RULE_26 is dark the new scene
+        // (black) shows, where it is bright the old frame (red) still does (compositing.md 7.4). Before, the new scene cut in at the start of the wipe
+        using GlContext ctx = GlContext.CreateHidden();
+        using var compositor = new GpuCompositor(ctx.Device.Gl, W, H);
+        using var cache = new TextureCache(ctx.Device.Gl);
+        var executor = new DisplayListExecutor(compositor, cache);
+        cache.Upload(Pic(0), 4, 4, Solid(4, 4, 0, 0, 0, 255));
+        cache.Upload(Pic(2), 4, 4, Solid(4, 4, 255, 0, 0, 255));
+        byte[] ramp = new byte[256 * 4 * 4];
+        for (int y = 0; y < 4; y++)
+        {
+            for (int x = 0; x < 256; x++)
+            {
+                int i = ((y * 256) + x) * 4;
+                (ramp[i], ramp[i + 1], ramp[i + 2], ramp[i + 3]) = ((byte)x, (byte)x, (byte)x, 255);
+            }
+        }
+
+        cache.Upload(TextureRef.ForPictureTile(4, 85 + 26, 0), 256, 4, ramp);
+
+        StageRuntime rt = NewStage();
+        Run(rt, "_STCH(3,KID,240,136,1000,255,50,,CC);");
+        Commit(rt);
+        compositor.Clear(0, 0, 0, 0, 255);
+        DrawStage();
+        Assert.Equal(255, At(compositor.Read(compositor.Frame), 960, 540).R);     // the old scene: red
+
+        Run(rt, "_STCC(3);");
+        Run(rt, "_FADS(2,1000,26);");
+        int frames = 0;
+        do
+        {
+            rt.Update(1);
+            DrawStage();
+            frames++;
+        }
+        while (rt.TransitionProgress > 0.5f && frames < 120);
+
+        Assert.True(rt.TransitionActive, "still wiping");
+        byte[] frame = compositor.Read(compositor.Frame);
+        int left = At(frame, 60, 500).R;          // rule value 0.03: already the new scene
+        int right = At(frame, 1860, 500).R;       // rule value 0.97: still the old frame
+        Assert.InRange(left, 0, 16);
+        Assert.InRange(right, 239, 255);
+        int middle = At(frame, 960, 500).R;
+        Assert.InRange(middle, 32, 223);          // the soft edge of the wipe crosses the middle
+        Assert.True(At(frame, 700, 500).R <= middle && middle <= At(frame, 1300, 500).R, "the wipe is monotone along the ramp");
+
+        void DrawStage()
+        {
+            var list = new DisplayList();
+            list.Reset(0);
+            rt.Draw(list);
+            list.Seal();
+            executor.Execute(list);
+        }
+    }
+
+    [Fact]
     public void TheNoiseLayerShowsTheNoiseSheetWithTheLayersRectangle()
     {
         using GlContext ctx = GlContext.CreateHidden();

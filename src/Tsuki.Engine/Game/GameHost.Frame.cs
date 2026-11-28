@@ -223,6 +223,18 @@ public sealed partial class GameHost
     private StepEnd RunScript()
     {
         StepEnd end = _vm.Step(this);
+
+        // 0xA1DB2 after the frame's Script_Step (0xA133A in the next-scene loop): an _STCH, _SCH2 or _STCC of this run set F997, and the staged scene is
+        // committed at once through 0x7DD10(0, 0); F997 is cleared either way (0xA1DCC, 0xA12B0). A _FADS of the run committed and cleared it already
+        // (issue #16, v0.1.12). On the PS4 that 0 ms transition ends in the same frame's progress update (0x69578..0x695DB) before the draw, which runs
+        // only while progress > 0 (0x67861), so the commit frame shows the new scene. The port starts a transition after its own advance (StageRuntime.Update),
+        // so type 0 would draw the captured previous frame over it once (after a load: the Load screen); the instant type draws nothing, as the PS4 shows
+        if (F(997) == 1)
+        {
+            CommitStaged(1, 0);
+        }
+
+        SetF(997, 0);
         if (end == StepEnd.EndOfScript && Phase == GamePhase.Running)
         {
             Phase = GamePhase.Ended;

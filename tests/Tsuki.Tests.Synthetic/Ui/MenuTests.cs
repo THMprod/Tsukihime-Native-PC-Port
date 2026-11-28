@@ -47,7 +47,9 @@ public sealed class MenuTests
         Assert.InRange(root.BlurAlpha, 0.08f, 0.09f);
         DrawCmd[] cmds = UiTestKit.Draw(root).Commands.ToArray();
         int firstBlur = Array.FindIndex(cmds, c => c.Kind == DrawKind.Capture);
-        Assert.True(firstBlur >= 0);
+        Assert.True(firstBlur >= 1);
+        // v0.1.12: the engine's alpha-1 fill comes first, so a rule wipe's mask in the frame's alpha does not thin the blur (MenuBlurGpuTests)
+        Assert.Equal((DrawKind.FillQuad, (byte)0, (short)56, (byte)11), (cmds[firstBlur - 1].Kind, cmds[firstBlur - 1].Target, cmds[firstBlur - 1].EffectWord, cmds[firstBlur - 1].BlendState));
         Assert.Equal(DrawKind.Capture, cmds[firstBlur].Kind);
         Assert.Equal((byte)0, cmds[firstBlur].Target);
         Assert.Equal(UiMenuBlur.SceneSurface, cmds[firstBlur].Texture.A);

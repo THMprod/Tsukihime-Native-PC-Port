@@ -898,4 +898,26 @@ public sealed class StageDrawTests
         Assert.Equal(rule.Texture, info.RuleTexture);
         Assert.Equal(1f, info.RuleProgress);
     }
+
+    [Fact]
+    public void ARuleWipesQuadCarriesTheRuleWindowOfItsOwnProgress()
+    {
+        // issue #16 (v0.1.12): the rule quad of a _FADS(2, ms, n) wipe brings its own smoothstep window (compositing.md 7.4: 0xD73B0 sets it on the rule
+        // texture every frame). Before, only the app set it, on the texture cache under the key of RULE_(n - 1), so the drawn RULE_n had none and the new
+        // scene cut in at the start of every rule wipe
+        StageRuntime rt = Stage();
+        StageKit.Run(rt, "_FADS(2,1000,13);");
+        for (int frame = 0; frame < 31; frame++)
+        {
+            rt.Update(1);
+            DrawCmd[] cmds = Frame(rt, out StageDrawInfo info);
+            DrawCmd rule = cmds[^2];
+            Assert.Equal(TextureRef.ForPictureTile(4, 85 + 13, 0), rule.Texture);
+            (float lo, float hi) = TransitionScreens.RuleWindow(info.RuleProgress);
+            Assert.Equal(QuadFx.ForRule(lo, hi, 0f), rule.Fx);
+            // the very window the renderer's own path (FadsCommands) gives the rule texture
+            var expected = Tsuki.Render.Compositor.TransitionParams.ForRule(info.RuleProgress);
+            Assert.Equal((expected.Lo, expected.Hi, expected.Invert), (rule.Fx.A0, rule.Fx.A1, rule.Fx.A2));
+        }
+    }
 }

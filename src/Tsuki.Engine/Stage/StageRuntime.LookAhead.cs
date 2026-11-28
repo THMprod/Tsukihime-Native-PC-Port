@@ -175,6 +175,9 @@ public sealed partial class StageRuntime
             }
 
             _fx[l] = (mode, fa, fb, rgb);
+
+            // the layer's picture is named again with its new grade at the next commit: an earlier frame end may have named it with the old one (v0.1.12)
+            _pending[l] = _pic[l] >= 0;
         }
 
         /// <summary>

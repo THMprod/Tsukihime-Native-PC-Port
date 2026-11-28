@@ -18,6 +18,8 @@
     <ProjectReference Include="..\..\src\Tsuki.Engine\Tsuki.Engine.csproj" />
     <ProjectReference Include="..\..\src\Tsuki.Render\Tsuki.Render.csproj" />
     <ProjectReference Include="..\..\src\Tsuki.Platform\Tsuki.Platform.csproj" />
+    <!-- the menu blur's GPU test (v0.1.12) appends the real UiMenuBlur commands -->
+    <ProjectReference Include="..\..\src\Tsuki.Ui\Tsuki.Ui.csproj" />
     <!-- Package K23's icon file writer (FaceIcon.EncodeIco, used by the window smoke test) comes through Tsuki.Data since package K28 (src/Tsuki.Data/Icons). -->
   </ItemGroup>
 </Project>

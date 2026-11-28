@@ -33,7 +33,8 @@ public enum Cmd : byte
 
 /// <summary>
 /// The command-name table of the PS4 main interpreter: the 110 names plus <c>J*</c> and <c>Z*</c> of <c>ENGINE_MAIN</c>
-/// (docs/formats/script.md 3.6; tools/tsuki/script_tables.py) and the six names the engine skips (<c>SNX4 FANX IFP4 DMMY STQK NOP_</c>).
+/// (docs/formats/script.md 3.6; tools/tsuki/script_tables.py) and the six names the engine skips (<c>SNX4 FANX IFP4 DMMY STQK NOP_</c>). The PS4 needs no
+/// <c>FANX</c>: its _STCH, _SCH2 and _STCC commit the staged scene after the frame's statements (F997, GameHost.RunScript; issue #16).
 /// </summary>
 public static class GameCommands
 {

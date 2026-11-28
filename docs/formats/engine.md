@@ -290,6 +290,12 @@ global game mode word at 0xE20CC8 is 2 while the ADV (novel) mode runs [H, from 
   (e.g. 0x98428, 0x9AA49, 0x9AA7A, 0x9ABC4, 0x9B08C in the `_FADS` handler range, 0x9B20C in the
   `_SELD` range); 64 instructions in 50 functions read it (mostly sound and wait functions,
   which then skip their output) [E; H: a fast-forward used after a load or jump].
+- After each ScriptStep call (0xA1DB2 per frame, 0xA133A in that loop) Adv_Update commits the
+  staged scene through 0x7DD10(0, 0) when F997 is 1 and clears it (0xA1DCC, 0xA12B0). `_STCH`
+  and `_SCH2` on a layer 0..39 set F997 (the dword 0x10001 at F996, 0x99AE1 / 0x98246), and so
+  does `_STCC` for a layer up to 39 or none (0x82DCF, 0x82E31); `_FADS` clears it after its own
+  commit (0x816AC). So a picture put on the stage shows when its frame ends unless a `_FADS` of
+  the frame commits it (erratum 2026-11-28, status/knife/K54.md) [E; V-footage].
 - Script wait times are milliseconds converted to 60 fps frames: `_WTTM(ms)` computes
   `frames = (ms * 3) / 50` (signed, truncated: `lea eax,[r8+r8*2]; imul 0x51EB851F; sar 36` at
   0x9ACF7..0x9AD0F); `_WTSV` (0x9AF6E) and `_WTTR` (0x9B00C) use the same conversion on their first
@@ -768,6 +774,8 @@ side effect): `_SNX4` (8,758 uses), `_FANX` (2,741), `_IFP4` (203), `_DMMY` (71)
 `_NOP_` (1) [V-all: the evaluator sends these names to skip; a search of all code finds no
 compare against 0x4E5834 'NX4', 0x414E58 'ANX', 0x465034 'FP4', 0x54514B 'TQK']. They are
 leftovers of other platforms' engine builds; a port must treat them as no-ops to match the PS4.
+`_FANX` is not needed on the PS4: the commit after the frame's statements (F997, above) shows
+what the Switch shows through it (K54.md).
 
 Small handlers worth noting [E]: `_RTMN` = set byte 0x174DE0C to 1, then the `_RTM_` handler
 (0x97174); `_RTM2` = only set byte 0x174DE0C to 1 and continue (the flag is read and cleared by

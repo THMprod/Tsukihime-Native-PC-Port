@@ -224,8 +224,11 @@ public sealed partial class StageRuntime
         TextureRef capture = TextureRef.ForCapture(surface.Value);
         if (_trKind == 2 && _trRule > 0 && _ruleSlot >= 0)
         {
+            // the rule quad carries its own smoothstep window (0xD73B0 sets it on the rule texture every frame, compositing.md 7.4); issue #16: it
+            // used to rely on the app, which set it under the key of RULE_(n - 1), so every rule wipe cut to the new scene
             var rule = TextureRef.ForPictureTile(4, 85 + _trRule, 0);
-            list.Add(Textured(rule, 0, 0, 1920, 1080, 0, 0, 1, 1, White(), 58));
+            (float lo, float hi) = TransitionScreens.RuleWindow(_trProgress);
+            list.Add(Textured(rule, 0, 0, 1920, 1080, 0, 0, 1, 1, White(), 58) with { Fx = QuadFx.ForRule(lo, hi, 0f) });
             list.Add(Textured(capture, 0, 0, 1920, 1080, 0, 0, 1, 1, White(), 26));
             return (rule, _trProgress);
         }

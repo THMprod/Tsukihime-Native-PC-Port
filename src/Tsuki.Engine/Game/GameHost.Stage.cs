@@ -22,15 +22,34 @@ public sealed partial class GameHost
             NoteLayerChange(st);
         }
 
+        // F997, the commit after the frame's statements (RunScript; issue #16, v0.1.12). _STCH and _SCH2 set it when the layer is 0..39 (0x99AE1, 0x98246:
+        // the dword 0x10001 at F996 after 0x81760 returned 1; F996 is written there too but read nowhere, so only F997 is kept); _STCC sets it for a layer
+        // up to 39, negative values (every layer) included, or no layer (0x82DCF, 0x82E31). So the PS4 shows a picture put on the stage when its frame
+        // ends, unless a _FADS of the same frame commits it with a transition: scene 300's tram and Ciel's slices one by one, as PS4 footage of the launch
+        // build shows
+        if (name is "STCH" or "SCH2")
+        {
+            var c = new StageArgs(st);
+            if (c.Has(0) && (uint)c.Expr(0) <= 39)
+            {
+                SetF(997, 1);
+            }
+        }
+        else if (name == "STCC")
+        {
+            var c = new StageArgs(st);
+            if (!c.Has(0) || c.Expr(0) <= 39)
+            {
+                SetF(997, 1);
+            }
+        }
+
         switch (name)
         {
             case "FADS":
             {
-                // 0x81520: pushes kind 1 unconditionally, then commits
-                Push(HistoryKind.LayerBatchStart, st);
-                SetF(996, 0);
-                SetF(997, 0);
-                SetF(985, 0);
+                // 0x81520: the text-hide word (0x8164A) and the commit (0x816A2), F997 and F985 cleared (0x816AC, 0x816B7), then the kind-1 push (0x816D7),
+                // which records them cleared, then F996 cleared (0x816F9)
                 var a = new StageArgs(st);
                 int ms = a.Has(1) ? a.Expr(1) : 0;
                 int hide = a.Has(3) ? a.Expr(3) : -1;
@@ -39,6 +58,10 @@ public sealed partial class GameHost
                     SetF(1103, 1);
                 }
 
+                SetF(997, 0);
+                SetF(985, 0);
+                Push(HistoryKind.LayerBatchStart, st);
+                SetF(996, 0);
                 Stage.Execute(st);
                 CopyCommitted();
                 SetF(LayerBatchFlagVar, 0);
@@ -140,6 +163,16 @@ public sealed partial class GameHost
         int pic = Stage.Catalog.Lookup(name);
         MarkPictureSeen(pic);
         return StepResult.Continue;
+    }
+
+    /// <summary>
+    /// 0x7DD10(type, ms) outside <c>_FADS</c>: the staged scene becomes the committed one with an immediate (or 0 ms) transition, no rule is loaded, and the
+    /// pictures it shows are marked seen as at every commit (0x7E0F1). Used for the commit after the frame's statements (F997, issue #16).
+    /// </summary>
+    private void CommitStaged(int type, int ms)
+    {
+        Stage.Commit(type, ms, 0);
+        MarkDisplayedPictures();
     }
 
     /// <summary>The layer commit marks every displayed picture as seen (gallery.md 2.2; VA 0x7E0F1).</summary>

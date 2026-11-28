@@ -288,6 +288,9 @@ into **A** directly. The next update moves B to A (VA 0x59700..: everything exce
 and the runtime tween / frame fields) and sets A +0x10 (in use). Python: `commit(scene, l)`
 returns the B fields; 36,000 field values from 30 retail windows matched the engine.
 
+The commit runs at `_FADS`, at a restore, and after the frame's statements when an `_STCH`,
+`_SCH2` or `_STCC` of the frame set F997 (0x7DD10(0, 0) at 0xA1DC7; engine.md 5.2, K54.md).
+
 Drawn record fields used by this document (`RENDER_FIELDS`): +0x10 used, +0x18 pic, +0x1C
 blend, +0x1E flags, +0x1F/+0x20/+0x22 fx, +0x24 state, +0x2C alpha, +0x30/+0x34 x/y, +0x48/+0x4C
 extra offset, +0x50/+0x54 picture offset (-anchor, canvas units), +0x58 rot, +0x70 scale,

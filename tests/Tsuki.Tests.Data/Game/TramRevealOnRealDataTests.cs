@@ -8,20 +8,22 @@ namespace Tsuki.Tests.Data.Game;
 /// Issue #16 (01_00_ARC01_1, scene 300): Ciel's two three-slice reveals at the station, played in the port's own frame schedule (no input while the animated
 /// reveal is staged, so only the script's <c>_STCF</c> and <c>_WTTM</c> waits pass time). The static reveal commits three crop windows at alpha 0 (<c>_FADS</c> at
 /// 0x73B3): the PS4 lays each group over the screen through the destination alpha that only the window's own mask pass writes, at the window's alpha
-/// (0x5A5E0 -> 0x51060 with esi = 1), so nothing of them shows. The animated reveal runs its windows' fade-in motions on records that are not drawn yet and
-/// commits once (0x8679): the three groups appear together at full strength, not right, middle, left.
+/// (0x5A5E0 -> 0x51060 with esi = 1), so nothing of them shows. After it the tram (layer 27) fades in over the station pages, and the animated reveal brings its
+/// windows in right, middle, left: each window's <c>_STCH</c> sets F997 and Adv_Update commits after the frame's statements (0xA1DB2; v0.1.12), as PS4 footage of the
+/// launch build shows.
 /// </summary>
 public sealed class TramRevealOnRealDataTests(ITestOutputHelper output)
 {
     private const int StaticCommit = 0x73B3;
     private const int AnimatedFirst = 0x7FC2;       // the _STCH of layer 28, the first window of the animated reveal
     private const int AnimatedCommit = 0x8679;
+    private const int TramStaged = 0x7478;       // _STCH(27,img0007,...,0,5886): the tram, then (an ignored _FANX and) motion 108, alpha 0 -> 255 over 1.3 s
 
     private static readonly int[] StaticWindows = [16, 21, 24];
     private static readonly int[] AnimatedWindows = [28, 33, 36];
 
     [GameDataFact]
-    public void TheStaticRevealShowsNoSliceAndTheAnimatedOneShowsAllThreeAtOnce()
+    public void TheStaticRevealShowsNoSliceThenTheTramFadesInAndTheAnimatedOneBringsTheSlicesInOneByOne()
     {
         GameHost host = FirstChoiceRig.NewHost(Language.En);
         var seen = new List<int>();
@@ -38,6 +40,13 @@ public sealed class TramRevealOnRealDataTests(ITestOutputHelper output)
         int staticFrames = 0;
         long staticAt = -1;
         long stagedAt = -1;
+        long tramAt = -1;
+        int tramFrames = 0;
+        float tramAlpha = 0f;
+        float tramFirstAlpha = -1f;
+        long[] firstDrawn = [-1, -1, -1];
+        float[] alphaAtFirst = new float[3];
+        bool[] earlierFull = new bool[3];
         bool animatedChecked = false;
         for (int i = 0; i < 30_000 && !animatedChecked && host.Phase == GamePhase.Running; i++)
         {
@@ -74,6 +83,20 @@ public sealed class TramRevealOnRealDataTests(ITestOutputHelper output)
                 staticFrames++;
             }
 
+            if (seen.Contains(TramStaged))
+            {
+                tramAt = host.Frame;
+            }
+
+            // the station pages: the tram shows and its motion fades it in to full strength
+            if (tramAt >= 0 && stagedAt < 0 && host.Stage.DrawnLayers.Contains(27))
+            {
+                tramFrames++;
+                float a = MathF.Min(1f, host.Stage.Drawn[27].Alpha + host.Stage.Drawn[27].AlphaCur);
+                tramFirstAlpha = tramFirstAlpha < 0f ? a : tramFirstAlpha;
+                tramAlpha = MathF.Max(tramAlpha, a);
+            }
+
             if (seen.Contains(AnimatedFirst))
             {
                 stagedAt = host.Frame;
@@ -81,14 +104,31 @@ public sealed class TramRevealOnRealDataTests(ITestOutputHelper output)
 
             if (stagedAt >= 0 && !seen.Contains(AnimatedCommit))
             {
-                // staged: the motions run, nothing of the reveal is drawn
-                Assert.True(!host.Stage.DrawnLayers.Any(l => l is >= 28 and <= 38), $"frame {host.Frame}: a staged layer of the reveal was drawn");
+                // the windows come in one by one, each fading in while the earlier ones are already at full strength
+                for (int k = 0; k < AnimatedWindows.Length; k++)
+                {
+                    int w = AnimatedWindows[k];
+                    if (firstDrawn[k] < 0 && host.Stage.DrawnLayers.Contains(w))
+                    {
+                        firstDrawn[k] = host.Frame;
+                        alphaAtFirst[k] = MathF.Min(1f, host.Stage.Drawn[w].Alpha + host.Stage.Drawn[w].AlphaCur);
+                        earlierFull[k] = AnimatedWindows[..k].All(e => MathF.Min(1f, host.Stage.Drawn[e].Alpha + host.Stage.Drawn[e].AlphaCur) == 1f);
+                    }
+                }
+
                 continue;
             }
 
             if (seen.Contains(AnimatedCommit))
             {
                 Assert.True(stagedAt >= 0, "the animated reveal was committed before it was staged");
+                output.WriteLine($"windows first drawn at {string.Join(", ", firstDrawn)} with alpha {string.Join(", ", alphaAtFirst.Select(a => a.ToString("F3")))}; tram on {tramFrames} frames, alpha from {tramFirstAlpha:F3} up to {tramAlpha:F3}");
+                Assert.True(firstDrawn.All(f => f >= 0), "a window of the animated reveal was not drawn before its commit");
+                Assert.True(firstDrawn[0] < firstDrawn[1] && firstDrawn[1] < firstDrawn[2], $"windows first drawn at {string.Join(", ", firstDrawn)}: not right, middle, left");
+                Assert.All(alphaAtFirst, a => Assert.True(a < 1f, $"a window appeared at alpha {a}, not fading in"));
+                Assert.True(earlierFull[1] && earlierFull[2], "a window appeared before the earlier ones were at full strength");
+                Assert.True(tramFrames > 60 && tramAlpha == 1f, $"the tram showed on {tramFrames} frames at alpha up to {tramAlpha}");
+                Assert.True(tramFirstAlpha is >= 0f and < 0.1f, $"the tram first showed at alpha {tramFirstAlpha}: it does not fade in");
                 (short Motion, long Frames)[] expected = [(110, 109), (115, 75), (118, 49)];
                 for (int k = 0; k < AnimatedWindows.Length; k++)
                 {

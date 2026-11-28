@@ -1950,7 +1950,6 @@ internal sealed class GameApp : IDisposable
             Say("texture decode failed: " + fault.Message);
         }
 
-        ApplyRuleParameters();
         if (_dumpFrame > 0 && _runtime.Frame == _dumpFrame)
         {
             DumpList(list);
@@ -2043,16 +2042,6 @@ internal sealed class GameApp : IDisposable
         }
 
         return true;
-    }
-
-    private void ApplyRuleParameters()
-    {
-        StageRuntime stage = _runtime.Host.Stage;
-        if (stage is { TransitionActive: true, TransitionKind: 2 } && stage.RuleSlot > 0)
-        {
-            var rule = TextureRef.ForPictureTile(4, 85 + stage.RuleSlot, 0);
-            _cache.SetTransitionParams(rule, TransitionParams.ForRule(stage.TransitionProgress));
-        }
     }
 
     private readonly long _dumpFrame = long.TryParse(Environment.GetEnvironmentVariable("TSUKI_DUMP_FRAME"), out long d) ? d : 0;

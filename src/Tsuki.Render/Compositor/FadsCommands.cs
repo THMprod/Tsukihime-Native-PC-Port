@@ -111,8 +111,8 @@ public static class FadsCommands
     /// <summary>
     /// One frame of the transition at remaining progress <paramref name="progress"/>, appended after the new scene
     /// (<c>compose.transition_frame</c>). Type 1 and progress &lt;= 0 draw nothing. Type 2 with a rule draws the rule
-    /// mask (effect 58) and the capture of surface 15 through the target alpha (effect 26); the caller gives the
-    /// rule texture <see cref="TransitionParams.ForRule"/>(progress) (texture +0xF0, set by 0xD73B0 every frame).
+    /// mask (effect 58) and the capture of surface 15 through the target alpha (effect 26); the rule quad carries
+    /// <see cref="TransitionParams.ForRule"/>(progress) as its own rule window (texture +0xF0, set by 0xD73B0 every frame), as the stage's does.
     /// Otherwise the capture is drawn with effect 0 and vertex alpha trunc(255 p). The engine-screen types 18, 20..24 and 68..70 draw
     /// <see cref="TransitionScreens"/> (type 69 uses <paramref name="rule"/>, type 20 draws <paramref name="rand"/>, by default a fresh libc generator).
     /// </summary>
@@ -140,9 +140,10 @@ public static class FadsCommands
         TextureRef capture = TextureRef.ForCapture(surface.Value);
         if (kind == 2 && rule is { } r)
         {
-            list.Add(Quads.Textured(r, 0, 0, width, height, 0, 0, 1, 1, Quads.White(), DrawEffect.AlphaSet));
+            TransitionParams window = TransitionParams.ForRule(progress);
+            list.Add(Quads.Textured(r, 0, 0, width, height, 0, 0, 1, 1, Quads.White(), DrawEffect.AlphaSet) with { Fx = QuadFx.ForRule(window.Lo, window.Hi, window.Invert) });
             list.Add(Quads.Textured(capture, 0, 0, width, height, 0, 0, 1, 1, Quads.White(), DrawEffect.ThroughDstAlpha));
-            return TransitionParams.ForRule(progress);
+            return window;
         }
 
         list.Add(Quads.Textured(capture, 0, 0, width, height, 0, 0, 1, 1, Quads.White(Fads.CrossfadeAlphaByte(progress)), DrawEffect.Normal));
